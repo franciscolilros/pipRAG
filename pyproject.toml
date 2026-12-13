@@ -1,7 +1,7 @@
 [project]
 name = "piprag"
 version = "0.1.0"
-description = "Proyecto de aprendizaje: preguntas sobre PDFs con respuestas citadas."
+description = "Learning project: ask questions about PDFs and receive cited answers."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

@@ -1,25 +1,25 @@
 # pipRAG
 
-Proyecto de aprendizaje para construir una API con FastAPI que permita subir un PDF,
-hacer preguntas sobre su contenido y recibir respuestas con citas a las páginas fuente.
+A learning project for building a FastAPI API that lets users upload a PDF, ask questions
+about its contents, and receive answers with citations to the source pages.
 
-## Alcance inicial
+## Initial scope
 
-El primer flujo que se diseñará es:
+The first workflow to be designed is:
 
-1. Recibir un PDF.
-2. Extraer su texto conservando el número de página.
-3. Dividir el texto en fragmentos recuperables ligados a su página.
-4. Recuperar el contexto relevante para una pregunta.
-5. Generar una respuesta que indique sus fuentes.
+1. Receive a PDF.
+2. Extract its text while preserving page numbers.
+3. Split the text into retrievable chunks linked to their source pages.
+4. Retrieve the context relevant to a question.
+5. Generate an answer that identifies its sources.
 
-La selección del proveedor de modelos y del almacén de vectores queda pendiente hasta
-diseñar y validar el flujo básico.
+The choice of model provider and vector store is deferred until the basic workflow has
+been designed and validated.
 
-## Configuración local
+## Local setup
 
-Requiere Python 3.11 o posterior. Crea y activa un entorno virtual, instala el proyecto
-con sus dependencias de desarrollo y ejecuta las herramientas definidas en `pyproject.toml`.
+Requires Python 3.11 or later. Create and activate a virtual environment, install the
+project and its development dependencies, and run the tools defined in `pyproject.toml`.
 
 ```powershell
 py -m venv .venv
@@ -27,5 +27,5 @@ py -m venv .venv
 python -m pip install -e ".[dev]"
 ```
 
-La aplicación y las pruebas todavía no están implementadas; este repositorio contiene
-únicamente la configuración inicial del proyecto.
+The application and tests have not been implemented yet; this repository currently
+contains only the initial project configuration.
