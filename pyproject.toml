@@ -6,8 +6,11 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi",
+    "ollama",
+    "openai",
     "pydantic-settings",
-    "pymupdf",
+    "pypdf",
+    "python-multipart",
     "uvicorn[standard]",
 ]
 
