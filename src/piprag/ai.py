@@ -64,7 +64,7 @@ class OllamaProvider:
                         "content": f"PDF excerpts:\n{context}\n\nQuestion:\n{question}",
                     },
                 ],
-                options={"num_predict": 600},
+                options={"num_predict": 1200},
             )
         except (RequestError, ResponseError) as exc:
             raise AIProviderError(f"Ollama answer request failed: {exc}") from exc

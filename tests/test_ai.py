@@ -51,6 +51,7 @@ def test_ollama_provider_answers_with_pdf_context_and_page_citation_prompt():
         }
         assert "PDF source text" in call["messages"][1]["content"]
         assert "[Source S1; page 1]" in call["messages"][1]["content"]
+        assert call["options"] == {"num_predict": 1200}
 
 
 def test_ollama_provider_does_not_call_service_for_empty_embeddings():
