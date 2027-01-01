@@ -7,7 +7,7 @@ from typing import AsyncGenerator
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile, status
 
-from piprag.ai import AIProvider, AIProviderError, OllamaProvider, OpenAIProvider
+from piprag.ai import AIProvider, AIProviderError, OllamaProvider, OpenAICompatibleProvider
 from piprag.config import Settings
 from piprag.models import (
     AnswerResponse,
@@ -22,6 +22,22 @@ from piprag.retrieval import retrieve
 from piprag.worker import DocumentWorker
 
 logger = logging.getLogger(__name__)
+
+
+def _create_ai_provider(settings: Settings) -> AIProvider:
+    if settings.ai_provider == "ollama":
+        return OllamaProvider(
+            host=settings.ollama_host,
+            embedding_model=settings.ollama_embedding_model,
+            response_model=settings.ollama_response_model,
+        )
+
+    return OpenAICompatibleProvider(
+        api_key=settings.ai_api_key.get_secret_value() if settings.ai_api_key else None,
+        base_url=settings.ai_base_url,
+        embedding_model=settings.ai_embedding_model,
+        chat_model=settings.ai_chat_model,
+    )
 
 
 def _document_response(document: DocumentRecord) -> DocumentResponse:
@@ -40,23 +56,7 @@ def create_app(
     provider: AIProvider | None = None,
 ) -> FastAPI:
     app_settings = settings or Settings()
-    ai_provider = (
-        provider
-        if provider is not None
-        else (
-            OllamaProvider(
-                host=app_settings.ollama_host,
-                embedding_model=app_settings.ollama_embedding_model,
-                response_model=app_settings.ollama_response_model,
-            )
-            if app_settings.ai_provider == "ollama"
-            else OpenAIProvider(
-                api_key=app_settings.openai_api_key,
-                embedding_model=app_settings.openai_embedding_model,
-                response_model=app_settings.openai_response_model,
-            )
-        )
-    )
+    ai_provider = provider if provider is not None else _create_ai_provider(app_settings)
     repository = Repository(app_settings.data_directory / "piprag.sqlite3")
 
     @asynccontextmanager

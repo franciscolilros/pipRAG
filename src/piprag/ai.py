@@ -75,23 +75,27 @@ class OllamaProvider:
         return answer
 
 
-class OpenAIProvider:
+class OpenAICompatibleProvider:
     def __init__(
         self,
         api_key: str | None,
+        base_url: str,
         embedding_model: str,
-        response_model: str,
+        chat_model: str,
     ) -> None:
         self._api_key = api_key
+        self._base_url = base_url
         self._embedding_model = embedding_model
-        self._response_model = response_model
+        self._chat_model = chat_model
         self._client: OpenAI | None = None
 
     def _get_client(self) -> OpenAI:
         if not self._api_key:
-            raise RuntimeError("Set OPENAI_API_KEY in the environment or .env file")
+            raise RuntimeError(
+                "Set AI_API_KEY when AI_PROVIDER is openai_compatible"
+            )
         if self._client is None:
-            self._client = OpenAI(api_key=self._api_key)
+            self._client = OpenAI(api_key=self._api_key, base_url=self._base_url)
         return self._client
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
@@ -121,15 +125,21 @@ class OpenAIProvider:
             for index, chunk in enumerate(chunks, start=1)
         )
         try:
-            response = self._get_client().responses.create(
-                model=self._response_model,
-                instructions=ANSWER_INSTRUCTIONS,
-                input=f"PDF excerpts:\n{context}\n\nQuestion:\n{question}",
-                max_output_tokens=600,
+            response = self._get_client().chat.completions.create(
+                model=self._chat_model,
+                messages=[
+                    {"role": "system", "content": ANSWER_INSTRUCTIONS},
+                    {
+                        "role": "user",
+                        "content": f"PDF excerpts:\n{context}\n\nQuestion:\n{question}",
+                    },
+                ],
+                max_completion_tokens=600,
             )
         except OpenAIError as exc:
-            raise AIProviderError(f"OpenAI answer request failed: {exc}") from exc
-        answer = response.output_text.strip()
+            raise AIProviderError(f"OpenAI-compatible chat request failed: {exc}") from exc
+        answer = response.choices[0].message.content
+        answer = answer.strip() if answer else ""
         if not answer:
-            raise AIProviderError("OpenAI returned an empty answer")
+            raise AIProviderError("OpenAI-compatible endpoint returned an empty answer")
         return answer

@@ -3,7 +3,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from piprag.ai import OllamaProvider, OpenAIProvider
+from piprag.ai import OllamaProvider, OpenAICompatibleProvider
 from piprag.config import Settings
 from piprag.main import create_app
 
@@ -46,10 +46,19 @@ def test_default_provider_uses_local_ollama(tmp_path):
     assert isinstance(app.state.provider, OllamaProvider)
 
 
-def test_openai_provider_can_be_selected_explicitly(tmp_path):
-    app = create_app(Settings(data_directory=tmp_path, ai_provider="openai"))
+def test_openai_compatible_provider_can_be_selected_explicitly(tmp_path):
+    app = create_app(
+        Settings(
+            data_directory=tmp_path,
+            ai_provider="openai_compatible",
+            ai_api_key="test-key",
+            ai_base_url="https://ai.example/v1",
+            ai_embedding_model="embed-model",
+            ai_chat_model="chat-model",
+        )
+    )
 
-    assert isinstance(app.state.provider, OpenAIProvider)
+    assert isinstance(app.state.provider, OpenAICompatibleProvider)
 
 
 def test_upload_extract_and_answer_with_page_citations(tmp_path):
@@ -125,8 +134,13 @@ def test_upload_rejects_non_pdf_filename(tmp_path):
 
 def test_missing_openai_key_is_reported_as_a_failed_job(tmp_path):
     app = create_app(
-        Settings(data_directory=tmp_path, openai_api_key=None),
-        provider=OpenAIProvider(None, "text-embedding-3-small", "gpt-6-luna"),
+        Settings(data_directory=tmp_path, ai_provider="openai_compatible", ai_api_key=None),
+        provider=OpenAICompatibleProvider(
+            None,
+            "https://api.openai.com/v1",
+            "text-embedding-3-small",
+            "gpt-6-luna",
+        ),
     )
     pdf_bytes = (PDFS_DIR / "TestPDF.pdf").read_bytes()
 
@@ -139,4 +153,4 @@ def test_missing_openai_key_is_reported_as_a_failed_job(tmp_path):
         document = _wait_for_status(client, document_id, "failed")
 
     assert document["status"] == "failed"
-    assert "OPENAI_API_KEY" in document["error"]
+    assert "AI_API_KEY" in document["error"]
