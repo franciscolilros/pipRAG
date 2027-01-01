@@ -138,6 +138,8 @@ class OpenAICompatibleProvider:
             )
         except OpenAIError as exc:
             raise AIProviderError(f"OpenAI-compatible chat request failed: {exc}") from exc
+        if not response.choices:
+            raise AIProviderError("OpenAI-compatible endpoint returned no chat choices")
         answer = response.choices[0].message.content
         answer = answer.strip() if answer else ""
         if not answer:

@@ -1,7 +1,14 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from piprag.ai import ANSWER_INSTRUCTIONS, OllamaProvider, OpenAICompatibleProvider
+import pytest
+
+from piprag.ai import (
+    ANSWER_INSTRUCTIONS,
+    AIProviderError,
+    OllamaProvider,
+    OpenAICompatibleProvider,
+)
 from piprag.chunking import TextChunk
 
 
@@ -131,3 +138,22 @@ def test_openai_compatible_provider_uses_chat_completions_with_pdf_sources():
             ],
             max_completion_tokens=600,
         )
+
+
+def test_openai_compatible_provider_reports_empty_chat_choices():
+    with patch("piprag.ai.OpenAI") as client_factory:
+        client_factory.return_value.chat.completions.create.return_value = SimpleNamespace(
+            choices=[]
+        )
+        provider = OpenAICompatibleProvider(
+            api_key="test-key",
+            base_url="https://ai.example/v1",
+            embedding_model="embed-model",
+            chat_model="chat-model",
+        )
+
+        with pytest.raises(AIProviderError, match="returned no chat choices"):
+            provider.answer(
+                "What is the answer?",
+                [TextChunk("Relevant excerpt", page_number=3, chunk_index=0)],
+            )
