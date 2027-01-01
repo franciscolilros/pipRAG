@@ -132,7 +132,7 @@ def test_upload_rejects_non_pdf_filename(tmp_path):
     assert response.status_code == 415
 
 
-def test_missing_openai_key_is_reported_as_a_failed_job(tmp_path):
+def test_missing_remote_api_key_is_reported_as_a_failed_job(tmp_path):
     app = create_app(
         Settings(data_directory=tmp_path, ai_provider="openai_compatible", ai_api_key=None),
         provider=OpenAICompatibleProvider(
