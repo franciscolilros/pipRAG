@@ -1,13 +1,35 @@
 # pipRAG
 
-A FastAPI application for uploading PDFs, asking questions about their contents, and
-receiving answers with citations to source pages. It supports local Ollama inference and
-remote services that implement OpenAI-compatible embeddings and chat-completions APIs.
-SQLite stores document state, extracted text, and vectors locally.
+**A small, local-first PDF question-answering API built with FastAPI and RAG.**
 
-## Requirements and setup
+I started pipRAG as a short project to explore software design and the engineering
+practices behind real-world applications. Built in under a week, it did exactly what I
+hoped: it taught me how to divide a codebase into clear responsibilities and how a
+maintainable project can be structured.
 
-Requires Python 3.11 or later. Ollama is optional when using a remote compatible service.
+Building it also gave me a hands-on introduction to AI and machine learning. A RAG
+pipeline turns text into embeddings, compares vectors to find relevant passages, and
+uses a language model to draft an answer from those passages. Seeing these pieces work
+together was a surprisingly valuable way to learn software-engineering fundamentals and
+practical lessons that are not always taught explicitly.
+
+## What it does
+
+1. Accepts PDF files up to 10 MiB.
+2. Extracts text and keeps the original page numbers.
+3. Splits the text into smaller passages and creates embeddings.
+4. Finds passages related to a question and asks an AI model to answer from them.
+5. Returns the answer together with its source passages and page numbers.
+
+Scanned pages are not processed with OCR. A PDF with no extractable text is marked as
+not queryable instead of being treated as if it had been read.
+
+## Run locally with Ollama
+
+You need Python 3.11 or later. To use local AI models, install
+[Ollama](https://ollama.com/download) as well.
+
+From the project directory, create the Python environment and install pipRAG:
 
 ```powershell
 py -m venv .venv
@@ -16,71 +38,78 @@ python -m pip install -e ".[dev]"
 Copy-Item .env.example .env
 ```
 
-For local inference, install [Ollama](https://ollama.com/download), then download the
-default models once:
+Download the default models once:
 
 ```powershell
 ollama pull embeddinggemma
 ollama pull qwen3:4b
 ```
 
-Keep Ollama running locally. The defaults in `.env.example` select the `ollama` provider.
-To use a remote service instead, configure `.env` with:
-
-- `AI_PROVIDER=openai_compatible`
-- `AI_BASE_URL` set to the service's OpenAI-compatible `/v1` base URL
-- `AI_API_KEY` set to your key (keep `.env` private and never commit it)
-- `AI_EMBEDDING_MODEL` and `AI_CHAT_MODEL` set to model names supported by that service
-
-The remote service must implement both `POST /embeddings` and
-`POST /chat/completions`; a key alone cannot make an incompatible API work. Providers
-with different API formats need their own adapter. Remote services may charge for use.
-
-Start pipRAG:
+Make sure Ollama is running, then start the API:
 
 ```powershell
 python -m uvicorn piprag.main:app --reload
 ```
 
-The local API documentation is available at `http://127.0.0.1:8000/docs`.
+Open `http://127.0.0.1:8000/docs` to try the endpoints in FastAPI's interactive API
+documentation.
 
-## Workflow
+## Use another AI service
 
-1. `POST /documents` with a multipart `file` whose name ends in `.pdf`. Files over
-   10 MB are rejected.
-2. The response includes a document ID and `queued` status. Poll `GET /documents/{id}`
-   until the status is `ready`, `unqueryable`, or `failed`.
-3. `POST /documents/{id}/questions` with `{"question": "..."}` when status is `ready`.
-   The answer includes source excerpts with their original page numbers.
-4. `GET /documents/{id}/text` returns the extracted text by page.
-5. `POST /documents/{id}/retry` retries a failed or unqueryable document.
+The default provider is local Ollama. To use a remote service, configure `.env` with:
 
-Documents, the original PDF files, and the SQLite database are kept under
-`.piprag-data/` in the current working directory. Do not expose this development service
-to the public internet: it has no authentication or per-user data isolation. With the
-Ollama provider, PDF text and questions stay with the local Ollama process. With a remote
-provider, extracted text and questions are sent to that service; the original PDF stays
-local.
+- `AI_PROVIDER=openai_compatible`
+- `AI_BASE_URL`: the service's OpenAI-compatible API base URL
+- `AI_API_KEY`: your private API key
+- `AI_EMBEDDING_MODEL` and `AI_CHAT_MODEL`: model names supported by that service
 
-Scanned/image-only pages are not OCR'd. A PDF with no extractable text is marked
-`unqueryable`. Embeddings and answer generation use `embeddinggemma` and `qwen3:4b`
-by default. Configure the local models or the remote API in `.env` using the variables
-in `.env.example`. If you change the embedding model, upload the document again so the
-stored chunk vectors and question vectors are generated by the same model.
+The service must support both embeddings and chat completions. A key alone cannot make
+an API with a different format compatible. Remote API usage may cost money, and extracted
+PDF text and questions are sent to that service. Keep `.env` private; it is excluded from
+Git.
 
-## Tests and lint
+## Try the API
+
+1. Use `POST /documents` in `/docs` and upload a PDF.
+2. Copy the returned document ID.
+3. Check `GET /documents/{id}` until its status is `ready`.
+4. Use `POST /documents/{id}/questions` with a question, for example
+   `{"question": "What is the document about?"}`.
+5. Read the answer and source pages in the response.
+
+Other useful endpoints:
+
+- `GET /documents`: list uploaded documents.
+- `GET /documents/{id}/text`: view extracted text by page.
+- `POST /documents/{id}/retry`: retry a failed or unqueryable document.
+- `GET /health`: check that the API is running.
+
+Documents, extracted text, and embeddings are stored locally under `.piprag-data/`.
+The original PDF remains local; with a remote AI provider, extracted text and questions
+leave the machine. This learning project has no login or per-user data separation, so do
+not expose it publicly.
+
+## Run the checks
+
+The normal tests use fake or mocked AI providers, so they do not need an API key, model
+downloads, or internet access:
 
 ```powershell
-python -m pytest -q
-ruff check src tests
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\ruff.exe check src tests
 ```
 
-The default test suite uses a fake provider or mocked AI clients. It does not download
-models, contact an AI service, or require an API key.
-
-To explicitly run a live, local Ollama smoke test after downloading both models:
+To run the optional end-to-end test against your local Ollama models:
 
 ```powershell
 $env:PIPRAG_RUN_OLLAMA_TESTS = "1"
-python -m pytest -q tests/test_ollama_integration.py
+.\.venv\Scripts\python.exe -m pytest -q tests\test_ollama_integration.py
 ```
+
+## Current limits
+
+- No web user interface, login, OCR, document deletion, or conversation history.
+- Text is split by character count; chunk size and overlap are initial values.
+- Search compares embeddings directly in SQLite and is intended for a small project.
+- Citations are requested from the model and source passages are returned, but the
+  generated answer's citations are not automatically fact-checked.
